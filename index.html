@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>My PDF Library</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #1e1e2f, #2a2a40);
+    color: white;
+}
+
+/* Layout */
+.container {
+    display: flex;
+}
+
+/* Sidebar */
+.sidebar {
+    width: 220px;
+    background: rgba(0,0,0,0.4);
+    padding: 20px;
+    height: 100vh;
+}
+
+.sidebar h2 {
+    font-size: 18px;
+}
+
+.sidebar li {
+    list-style: none;
+    padding: 10px;
+    margin-top: 10px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.sidebar li:hover {
+    background: #7b61ff;
+}
+
+/* Main */
+.main {
+    flex: 1;
+    padding: 20px;
+}
+
+/* Top */
+.topbar {
+    display: flex;
+    justify-content: space-between;
+}
+
+.topbar input {
+    width: 60%;
+    padding: 10px;
+    border-radius: 10px;
+    border: none;
+}
+
+button {
+    background: #7b61ff;
+    border: none;
+    padding: 10px 20px;
+    color: white;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+/* Drag Area */
+#drop-area {
+    border: 2px dashed #7b61ff;
+    padding: 40px;
+    text-align: center;
+    border-radius: 15px;
+    margin: 20px 0;
+    transition: 0.3s;
+}
+
+#drop-area.highlight {
+    background: rgba(123,97,255,0.2);
+}
+
+/* Grid */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 20px;
+}
+
+/* Card */
+.card {
+    background: rgba(255,255,255,0.05);
+    padding: 15px;
+    border-radius: 12px;
+    transition: 0.3s;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+}
+
+.card h4 {
+    font-size: 14px;
+}
+
+/* Progress */
+.progress {
+    background: #333;
+    border-radius: 10px;
+    margin-top: 10px;
+}
+
+.bar {
+    height: 8px;
+    width: 0%;
+    background: #7b61ff;
+    border-radius: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <aside class="sidebar">
+        <h2>📚 PDF Library</h2>
+        <li>Library</li>
+        <li>Favorites</li>
+        <li>Uploads</li>
+    </aside>
+
+    <main class="main">
+
+        <div class="topbar">
+            <input id="search" placeholder="Search PDFs...">
+            <button onclick="document.getElementById('fileElem').click()">Upload</button>
+        </div>
+
+        <div id="drop-area">
+            <p>Drag & Drop PDFs Here</p>
+            <input type="file" id="fileElem" multiple accept="application/pdf" hidden>
+        </div>
+
+        <div id="progress-container"></div>
+
+        <div class="grid" id="grid"></div>
+
+    </main>
+</div>
+
+<script>
+let dropArea = document.getElementById("drop-area");
+let fileInput = document.getElementById("fileElem");
+let grid = document.getElementById("grid");
+let progressContainer = document.getElementById("progress-container");
+
+// Highlight
+["dragenter","dragover"].forEach(e=>{
+    dropArea.addEventListener(e,()=>dropArea.classList.add("highlight"));
+});
+["dragleave","drop"].forEach(e=>{
+    dropArea.addEventListener(e,()=>dropArea.classList.remove("highlight"));
+});
+
+// Drop
+dropArea.addEventListener("drop", e=>{
+    e.preventDefault();
+    handleFiles(e.dataTransfer.files);
+});
+
+// Click
+dropArea.addEventListener("click", ()=>fileInput.click());
+fileInput.addEventListener("change", ()=>handleFiles(fileInput.files));
+
+// Handle files
+function handleFiles(files){
+    [...files].forEach(file=>{
+        if(file.type !== "application/pdf"){
+            alert("Only PDF allowed");
+            return;
+        }
+
+        let reader = new FileReader();
+
+        // Progress UI
+        let progress = document.createElement("div");
+        progress.className = "progress";
+        progress.innerHTML = `<div class="bar"></div>`;
+        progressContainer.appendChild(progress);
+
+        let bar = progress.querySelector(".bar");
+
+        let fakeProgress = 0;
+        let interval = setInterval(()=>{
+            fakeProgress += 10;
+            bar.style.width = fakeProgress + "%";
+
+            if(fakeProgress >= 100){
+                clearInterval(interval);
+            }
+        },100);
+
+        reader.onload = function(e){
+            let pdfData = e.target.result;
+
+            let item = {
+                name: file.name,
+                data: pdfData
+            };
+
+            let library = JSON.parse(localStorage.getItem("pdfs")) || [];
+            library.push(item);
+            localStorage.setItem("pdfs", JSON.stringify(library));
+
+            displayPDF(item);
+        };
+
+        reader.readAsDataURL(file);
+    });
+}
+
+// Display PDF
+function displayPDF(item){
+    let card = document.createElement("div");
+    card.className = "card";
+
+    card.innerHTML = `
+        <h4>${item.name}</h4>
+        <button onclick="viewPDF('${item.data}')">View</button>
+    `;
+
+    grid.appendChild(card);
+}
+
+// Load saved PDFs
+function loadPDFs(){
+    let library = JSON.parse(localStorage.getItem("pdfs")) || [];
+    library.forEach(displayPDF);
+}
+
+// View PDF
+function viewPDF(data){
+    let win = window.open("");
+    win.document.write(`<iframe src="${data}" width="100%" height="100%"></iframe>`);
+}
+
+// Search
+document.getElementById("search").addEventListener("keyup", function(){
+    let value = this.value.toLowerCase();
+    let cards = document.querySelectorAll(".card");
+
+    cards.forEach(card=>{
+        card.style.display = card.textContent.toLowerCase().includes(value)
+        ? "block" : "none";
+    });
+});
+
+loadPDFs();
+</script>
+
+</body>
+</html>
